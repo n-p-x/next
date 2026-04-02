@@ -101,7 +101,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!callback|_next/static|_next/image|favicon.ico|public|sign-in).*)',
+    '/((?!callback|_next/static|_next/image|favicon.ico|public|sign-in|sign-out).*)',
   ],
 };
 EOF
