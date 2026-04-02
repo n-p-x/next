@@ -1,0 +1,84 @@
+#!/bin/bash
+
+# Exit immediately if a command exits with a non-zero status
+set -e
+
+# Define Variables
+ENV_FILE="env.local"
+PRISMA_DIR="prisma"
+SCHEMA_FILE="prisma/schema.prisma"
+LIB_DIR="lib"
+PRISMA_CLIENT_FILE="lib/prisma.ts"
+
+echo "📦 Installing Prisma and Prisma Client..."
+bun add prisma --save-dev
+bun add @prisma/client
+
+echo "⚙️ Setting up directories..."
+mkdir -p $PRISMA_DIR
+mkdir -p $LIB_DIR
+
+echo "🔗 Appending DATABASE_URL to $ENV_FILE..."
+# Using >> to append so we don't overwrite any existing environment variables
+cat <<EOF >> $ENV_FILE
+
+# Prisma Database Configuration
+# Replace this with your actual database connection string
+DATABASE_URL="postgresql://postgres:password@localhost:5432/my_database?schema=public"
+EOF
+echo "✅ Updated $ENV_FILE"
+
+echo "📜 Creating Example Schema ($SCHEMA_FILE)..."
+cat <<EOF > $SCHEMA_FILE
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // Change to "sqlite" or "mysql" if not using Postgres
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  posts         Post[]
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+EOF
+echo "✅ Created $SCHEMA_FILE"
+
+echo "🛠️ Creating Prisma Client Singleton ($PRISMA_CLIENT_FILE)..."
+cat <<EOF > $PRISMA_CLIENT_FILE
+import { PrismaClient } from '@prisma/client';
+
+// PrismaClient is attached to the \`global\` object in development to prevent
+// exhausting your database connection limit.
+// Learn more: https://pris.ly/d/help/next-js-best-practices
+
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
+
+export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+
+if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+EOF
+echo "✅ Created $PRISMA_CLIENT_FILE"
